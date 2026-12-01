@@ -1,0 +1,380 @@
+//@version=6
+// ============================================================================
+// SVZ PRO — versi PAKPOH (rekonstruksi dari Panduan Indikator SVZ PRO)
+// Komponen: Market Structure (BOS/CHOCH) + Zona Supply & Demand +
+// Key Level (garis SOLID + keterangan) + Bubbles tekanan volume + Dashboard.
+//
+// Aturan zona SnD: candle momentum (body >= 1,2x ATR, body/range >= 0,55)
+// -> zona = rentang candle base terakhir berlawanan arah sebelum impuls.
+// Zona gugur bila ada close body menembus tepi jauhnya. Status FRESH/TESTED.
+// Key Level: harga swing (pivot 5) yang disentuh >= 2 kali, digambar sebagai
+// garis solid dengan keterangan harga, jumlah sentuhan, dan peran.
+// Bubbles: volume candle >= 1,2x SMA20 + tekanan arah dari posisi close di
+// dalam range candle (proxy tekanan buyer/seller — TradingView tidak
+// menyediakan data taker buy/sell terpisah). Tier WEAK/MEDIUM/STRONG.
+// Deteksi memakai candle yang SUDAH close (offset [1]) supaya tidak repaint.
+// v2 (audit struktural 1 Des 2026): loop sortir key level dijaga size > 1
+// (loop 0 to -1 berjalan mundur -> runtime error), label bubble memakai int,
+// titik awal garis key level tidak pernah negatif.
+// ============================================================================
+indicator("SVZ PRO — PAKPOH (SnD + Key Level + Bubbles)", shorttitle = "SVZ PRO PAKPOH",
+     overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+
+// ---------- Input ----------
+grpZ = "Zona Supply & Demand"
+showZones  = input.bool(true,  "Tampilkan Zona SnD", group = grpZ)
+atrLen     = input.int(14,     "Panjang ATR", minval = 5, group = grpZ)
+momMult    = input.float(1.2,  "Pengali Momentum (x ATR)", step = 0.1, group = grpZ)
+maxZones   = input.int(12,     "Maksimum Zona di Chart", minval = 4, group = grpZ)
+
+grpK = "Key Level"
+showKeys   = input.bool(true,  "Tampilkan Key Level", group = grpK)
+pivotLen   = input.int(5,      "Panjang Pivot Swing", minval = 2, group = grpK)
+minTouch   = input.int(2,      "Sentuhan Minimum Key Level", minval = 2, group = grpK)
+maxKeys    = input.int(6,      "Maksimum Key Level Digambar", minval = 1, group = grpK)
+
+grpB = "Bubbles"
+showBub    = input.bool(true,  "Tampilkan Bubbles", group = grpB)
+volMult    = input.float(1.2,  "Ambang Volume (x SMA20)", step = 0.1, group = grpB)
+maxBub     = input.int(40,     "Maksimum Bubble di Chart", minval = 5, group = grpB)
+
+grpS = "Struktur & Dashboard"
+showStruct = input.bool(true,  "Tampilkan BOS/CHOCH", group = grpS)
+showDash   = input.bool(true,  "Tampilkan Dashboard", group = grpS)
+
+// ---------- Warna ----------
+cDemFill = color.new(#43a047, 72)
+cDemEdge = #2e7d32
+cSupFill = color.new(#e53935, 72)
+cSupEdge = #b71c1c
+cKey     = #1e40af
+cBuy     = #2e7d32
+cSell    = #c62828
+
+atrV = ta.atr(atrLen)
+
+// ============================================================================
+// ZONA SUPPLY & DEMAND
+// ============================================================================
+var box[]  zBox    = array.new<box>()
+var float[] zLo    = array.new<float>()
+var float[] zHi    = array.new<float>()
+var int[]   zSide  = array.new<int>()      // 1 = Demand, -1 = Supply
+var int[]   zTouch = array.new<int>()
+var bool[]  zIn    = array.new<bool>()
+
+f_delete_zone(i) =>
+    box.delete(array.get(zBox, i))
+    array.remove(zBox, i)
+    array.remove(zLo, i)
+    array.remove(zHi, i)
+    array.remove(zSide, i)
+    array.remove(zTouch, i)
+    array.remove(zIn, i)
+
+f_zone_text(side, touch) =>
+    (side == 1 ? "DEMAND" : "SUPPLY") + " · " + (touch == 0 ? "FRESH" : "TESTED ×" + str.tostring(touch))
+
+if showZones and barstate.isconfirmed
+    // --- deteksi impuls dari candle terakhir yang sudah close [1] ---
+    body1 = math.abs(close[1] - open[1])
+    rng1  = high[1] - low[1]
+    momUp = body1 >= momMult * atrV[1] and rng1 > 0 and body1 / rng1 >= 0.55 and close[1] > open[1]
+    momDn = body1 >= momMult * atrV[1] and rng1 > 0 and body1 / rng1 >= 0.55 and close[1] < open[1]
+    if momUp or momDn
+        orgJ = 0
+        for j = 2 to 7
+            if orgJ == 0
+                if momUp and close[j] < open[j]
+                    orgJ := j
+                if momDn and close[j] > open[j]
+                    orgJ := j
+        if orgJ > 0
+            nlo = low[orgJ]
+            nhi = high[orgJ]
+            nside = momUp ? 1 : -1
+            // skip bila tumpang tindih > 50% dengan zona sisi sama yang ada
+            clash = false
+            if array.size(zLo) > 0
+                for i = 0 to array.size(zLo) - 1
+                    if array.get(zSide, i) == nside
+                        ov = math.min(nhi, array.get(zHi, i)) - math.max(nlo, array.get(zLo, i))
+                        if (nhi - nlo) > 0 and ov > 0.5 * (nhi - nlo)
+                            clash := true
+            if not clash
+                b = box.new(bar_index - orgJ, nhi, bar_index + 30, nlo,
+                     bgcolor = nside == 1 ? cDemFill : cSupFill,
+                     border_color = nside == 1 ? cDemEdge : cSupEdge, border_width = 1,
+                     text = f_zone_text(nside, 0),
+                     text_color = nside == 1 ? cDemEdge : cSupEdge, text_size = size.small)
+                array.push(zBox, b)
+                array.push(zLo, nlo)
+                array.push(zHi, nhi)
+                array.push(zSide, nside)
+                array.push(zTouch, 0)
+                array.push(zIn, false)
+                if array.size(zLo) > maxZones
+                    f_delete_zone(0)
+    // --- update zona: invalidasi, sentuhan, perpanjangan ---
+    if array.size(zLo) > 0
+        for i = array.size(zLo) - 1 to 0
+            lo = array.get(zLo, i)
+            hi = array.get(zHi, i)
+            sd = array.get(zSide, i)
+            dead = (sd == 1 and close[1] < lo) or (sd == -1 and close[1] > hi)
+            if dead
+                f_delete_zone(i)
+            else
+                touchNow = low[1] <= hi and high[1] >= lo
+                wasIn = array.get(zIn, i)
+                if touchNow and not wasIn
+                    nt = array.get(zTouch, i) + 1
+                    array.set(zTouch, i, nt)
+                    box.set_text(array.get(zBox, i), f_zone_text(sd, nt))
+                array.set(zIn, i, touchNow)
+                box.set_right(array.get(zBox, i), bar_index + 30)
+
+// ============================================================================
+// KEY LEVEL — swing yang disentuh berulang, garis SOLID + keterangan
+// ============================================================================
+var float[] kPrice = array.new<float>()
+var int[]   kTouch = array.new<int>()
+var line[]  kLine  = array.new<line>()
+var label[] kLab   = array.new<label>()
+
+pivH = ta.pivothigh(high, pivotLen, pivotLen)
+pivL = ta.pivotlow(low, pivotLen, pivotLen)
+
+f_add_key(p) =>
+    tol = close * 0.0015
+    found = -1
+    if array.size(kPrice) > 0
+        for i = 0 to array.size(kPrice) - 1
+            if found < 0 and math.abs(array.get(kPrice, i) - p) <= tol
+                found := i
+    if found >= 0
+        n = array.get(kTouch, found) + 1
+        array.set(kTouch, found, n)
+        array.set(kPrice, found, (array.get(kPrice, found) * (n - 1) + p) / n)
+    else
+        array.push(kPrice, p)
+        array.push(kTouch, 1)
+        if array.size(kPrice) > 40
+            array.shift(kPrice)
+            array.shift(kTouch)
+
+if not na(pivH)
+    f_add_key(pivH)
+if not na(pivL)
+    f_add_key(pivL)
+
+if showKeys and barstate.islast
+    // gambar ulang: garis solid + label keterangan di tepi kanan
+    if array.size(kLine) > 0
+        for i = 0 to array.size(kLine) - 1
+            line.delete(array.get(kLine, i))
+        array.clear(kLine)
+    if array.size(kLab) > 0
+        for i = 0 to array.size(kLab) - 1
+            label.delete(array.get(kLab, i))
+        array.clear(kLab)
+    // kumpulkan kandidat (sentuhan >= minimum), urutkan dari terdekat ke harga
+    candP = array.new<float>()
+    candN = array.new<int>()
+    if array.size(kPrice) > 0
+        for i = 0 to array.size(kPrice) - 1
+            if array.get(kTouch, i) >= minTouch
+                array.push(candP, array.get(kPrice, i))
+                array.push(candN, array.get(kTouch, i))
+    if array.size(candP) > 1
+        // sortir sederhana berdasarkan jarak ke harga (bubble sort, n kecil)
+        // WAJIB dijaga size > 1: loop "0 to -1" di Pine berjalan MUNDUR dan
+        // akan mengeksekusi badan loop dengan indeks negatif (runtime error).
+        for a = 0 to array.size(candP) - 2
+            for b = 0 to array.size(candP) - 2 - a
+                if math.abs(array.get(candP, b) - close) > math.abs(array.get(candP, b + 1) - close)
+                    tp = array.get(candP, b)
+                    tn = array.get(candN, b)
+                    array.set(candP, b, array.get(candP, b + 1))
+                    array.set(candN, b, array.get(candN, b + 1))
+                    array.set(candP, b + 1, tp)
+                    array.set(candN, b + 1, tn)
+    if array.size(candP) > 0
+        take = math.min(maxKeys, array.size(candP))
+        for i = 0 to take - 1
+            p = array.get(candP, i)
+            n = array.get(candN, i)
+            role = p > close ? "RESISTANCE" : "SUPPORT"
+            ln = line.new(math.max(bar_index - 250, 0), p, bar_index + 25, p,
+                 xloc = xloc.bar_index, extend.right = true,
+                 color = cKey, width = 2, style = line.style_solid)
+            array.push(kLine, ln)
+            lb = label.new(bar_index + 3, p,
+                 text = "KEY LEVEL " + str.tostring(p, "#.##") + " · ×" + str.tostring(n) + " sentuhan · " + role,
+                 xloc = xloc.bar_index, style = label.style_label_left,
+                 color = cKey, textcolor = color.white, size = size.small)
+            array.push(kLab, lb)
+
+// ============================================================================
+// BUBBLES — tekanan volume buyer/seller
+// ============================================================================
+var label[] bLab = array.new<label>()
+var int   lastBubSide = 0        // 1 = BUY, -1 = SELL
+var int   lastBubPct  = 0
+var string lastBubTier = "—"
+var int   lastBubBar  = 0
+var float lastBubPrice = na
+volSma = ta.sma(volume, 20)
+hasVol = not na(volume) and not na(volSma) and volSma > 0
+
+if showBub and barstate.isconfirmed and hasVol
+    rngB = high[1] - low[1]
+    if volume[1] >= volMult * volSma[1] and rngB > 0
+        ratio = (close[1] - low[1]) / rngB     // proxy tekanan buyer 0..1
+        bSide = ratio >= 0.62 ? 1 : ratio <= 0.38 ? -1 : 0
+        if bSide != 0
+            pct = math.round((bSide == 1 ? ratio : 1 - ratio) * 100)
+            tier = pct >= 75 ? "STRONG" : pct >= 68 ? "MEDIUM" : "WEAK"
+            lb = label.new(bar_index - 1, bSide == 1 ? low[1] : high[1],
+                 text = str.tostring(int(pct)) + "%",
+                 style = label.style_circle,
+                 color = color.new(bSide == 1 ? cBuy : cSell, 25),
+                 textcolor = color.white,
+                 size = tier == "STRONG" ? size.normal : tier == "MEDIUM" ? size.small : size.tiny,
+                 yloc = bSide == 1 ? yloc.belowbar : yloc.abovebar)
+            array.push(bLab, lb)
+            if array.size(bLab) > maxBub
+                label.delete(array.shift(bLab))
+            lastBubSide  := bSide
+            lastBubPct   := int(pct)
+            lastBubTier  := tier
+            lastBubBar   := bar_index - 1
+            lastBubPrice := (high[1] + low[1]) / 2
+
+// ============================================================================
+// MARKET STRUCTURE — BOS / CHOCH dari swing pivot
+// ============================================================================
+var float lastSH = na
+var float lastSL = na
+var int   trend  = 0             // 1 bullish, -1 bearish, 0 belum jelas
+var string lastStruct = "—"
+var label[] sLab = array.new<label>()
+
+if not na(pivH)
+    lastSH := pivH
+if not na(pivL)
+    lastSL := pivL
+
+if barstate.isconfirmed
+    if not na(lastSH) and close[1] > lastSH
+        isChoch = trend == -1
+        if showStruct
+            lb = label.new(bar_index - 1, lastSH, text = isChoch ? "CHOCH" : "BOS",
+                 style = label.style_label_down, color = color.new(cBuy, 10),
+                 textcolor = color.white, size = size.small)
+            array.push(sLab, lb)
+            if array.size(sLab) > 30
+                label.delete(array.shift(sLab))
+        lastStruct := (isChoch ? "CHOCH ↑ " : "BOS ↑ ") + str.tostring(lastSH, "#.##")
+        trend := 1
+        lastSH := na
+    if not na(lastSL) and close[1] < lastSL
+        isChoch = trend == 1
+        if showStruct
+            lb = label.new(bar_index - 1, lastSL, text = isChoch ? "CHOCH" : "BOS",
+                 style = label.style_label_up, color = color.new(cSell, 10),
+                 textcolor = color.white, size = size.small)
+            array.push(sLab, lb)
+            if array.size(sLab) > 30
+                label.delete(array.shift(sLab))
+        lastStruct := (isChoch ? "CHOCH ↓ " : "BOS ↓ ") + str.tostring(lastSL, "#.##")
+        trend := -1
+        lastSL := na
+
+// ============================================================================
+// DASHBOARD — ringkasan + status setup SOP (LOW / MEDIUM / HIGH RISK)
+// ============================================================================
+var table dash = table.new(position.top_right, 2, 9, bgcolor = color.new(#10151d, 5),
+     border_width = 1, border_color = color.new(#26313d, 0))
+
+if showDash and barstate.islast
+    // zona terdekat per sisi
+    demTxt = "—"
+    supTxt = "—"
+    float demLo = na
+    float demHi = na
+    float supLo = na
+    float supHi = na
+    bestDem = 1e10
+    bestSup = 1e10
+    priceInDem = false
+    priceInSup = false
+    if array.size(zLo) > 0
+        for i = 0 to array.size(zLo) - 1
+            lo = array.get(zLo, i)
+            hi = array.get(zHi, i)
+            d = close > hi ? close - hi : close < lo ? lo - close : 0.0
+            if array.get(zSide, i) == 1 and d < bestDem
+                bestDem := d
+                demLo := lo
+                demHi := hi
+                demTxt := str.tostring(lo, "#.##") + "–" + str.tostring(hi, "#.##") + " · " + str.tostring(d / close * 100, "#.#") + "%"
+                priceInDem := close >= lo and close <= hi
+            if array.get(zSide, i) == -1 and d < bestSup
+                bestSup := d
+                supLo := lo
+                supHi := hi
+                supTxt := str.tostring(lo, "#.##") + "–" + str.tostring(hi, "#.##") + " · " + str.tostring(d / close * 100, "#.#") + "%"
+                priceInSup := close >= lo and close <= hi
+    // key level terdekat
+    keyTxt = "—"
+    float keyNearP = na
+    bestKey = 1e10
+    if array.size(kPrice) > 0
+        for i = 0 to array.size(kPrice) - 1
+            if array.get(kTouch, i) >= minTouch
+                d = math.abs(array.get(kPrice, i) - close)
+                if d < bestKey
+                    bestKey := d
+                    keyNearP := array.get(kPrice, i)
+                    keyTxt := str.tostring(keyNearP, "#.##") + " · ×" + str.tostring(array.get(kTouch, i)) + (keyNearP > close ? " · RES" : " · SUP")
+    keyInDem = not na(keyNearP) and not na(demLo) and keyNearP >= demLo - close * 0.002 and keyNearP <= demHi + close * 0.002
+    keyInSup = not na(keyNearP) and not na(supLo) and keyNearP >= supLo - close * 0.002 and keyNearP <= supHi + close * 0.002
+    keyNearZone = keyInDem or keyInSup or (not na(keyNearP) and bestKey <= close * 0.002)
+    bubRecent = lastBubSide != 0 and (bar_index - lastBubBar) <= 10
+    // SOP sesuai panduan: LOW = bubble + zona + key; MEDIUM = bubble + zona; HIGH = bubble saja
+    setupTxt = "MENUNGGU — belum ada setup"
+    setupCol = color.white
+    if priceInDem and bubRecent and lastBubSide == 1
+        setupTxt := keyNearZone ? "LOW RISK BUY" : "MEDIUM RISK BUY"
+        setupCol := #43a047
+    else if priceInSup and bubRecent and lastBubSide == -1
+        setupTxt := keyNearZone ? "LOW RISK SELL" : "MEDIUM RISK SELL"
+        setupCol := #e53935
+    else if bubRecent and not na(lastBubPrice) and math.abs(close - lastBubPrice) <= close * 0.0015
+        setupTxt := lastBubSide == 1 ? "HIGH RISK BUY (bubble saja)" : "HIGH RISK SELL (bubble saja)"
+        setupCol := #f0c84b
+    trendTxt = trend == 1 ? "BULLISH ▲" : trend == -1 ? "BEARISH ▼" : "NETRAL —"
+    bubTxt = lastBubSide == 0 ? "—" : (lastBubSide == 1 ? "BUY " : "SELL ") + lastBubTier + " " + str.tostring(lastBubPct) + "%"
+
+    cH = color.new(#62c8e8, 0)
+    cL = color.new(#8793a2, 0)
+    cW = color.white
+    table.cell(dash, 0, 0, "SVZ PRO", text_color = cH, text_size = size.small)
+    table.cell(dash, 1, 0, syminfo.ticker + " · " + timeframe.period, text_color = cW, text_size = size.small)
+    table.cell(dash, 0, 1, "Harga", text_color = cL, text_size = size.small)
+    table.cell(dash, 1, 1, str.tostring(close, "#.##"), text_color = cW, text_size = size.small)
+    table.cell(dash, 0, 2, "Tren", text_color = cL, text_size = size.small)
+    table.cell(dash, 1, 2, trendTxt, text_color = trend == 1 ? #43a047 : trend == -1 ? #e53935 : cW, text_size = size.small)
+    table.cell(dash, 0, 3, "Struktur", text_color = cL, text_size = size.small)
+    table.cell(dash, 1, 3, lastStruct, text_color = cW, text_size = size.small)
+    table.cell(dash, 0, 4, "Demand", text_color = cL, text_size = size.small)
+    table.cell(dash, 1, 4, demTxt, text_color = #43a047, text_size = size.small)
+    table.cell(dash, 0, 5, "Supply", text_color = cL, text_size = size.small)
+    table.cell(dash, 1, 5, supTxt, text_color = #e53935, text_size = size.small)
+    table.cell(dash, 0, 6, "Key Level", text_color = cL, text_size = size.small)
+    table.cell(dash, 1, 6, keyTxt, text_color = cH, text_size = size.small)
+    table.cell(dash, 0, 7, "Bubble", text_color = cL, text_size = size.small)
+    table.cell(dash, 1, 7, bubTxt, text_color = lastBubSide == 1 ? #43a047 : lastBubSide == -1 ? #e53935 : cW, text_size = size.small)
+    table.cell(dash, 0, 8, "Setup", text_color = cL, text_size = size.small)
+    table.cell(dash, 1, 8, setupTxt, text_color = setupCol, text_size = size.small)
