@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080B10">
+<title>Jurnal Analisa — JAMET</title>
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<script src="data.js"></script>
+<style>
+:root{
+  --bg:#080B10; --panel:#10151D; --panel2:#151C26; --line:#26313D;
+  --text:#E6EBF2; --muted:#8793A2; --up:#00C982; --down:#F04452;
+  --acc:#62C8E8; --gold:#F0C84B;
+  --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,'Segoe UI',Inter,Roboto,'Helvetica Neue',sans-serif;font-size:14px;-webkit-text-size-adjust:100%}
+.wrap{max-width:1100px;margin:0 auto;padding:0 12px}
+/* ===== header + tab (sticky) ===== */
+.topbar{position:sticky;top:0;z-index:60;background:var(--bg);border-bottom:1px solid var(--line)}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 8px}
+.ttl{font-size:17px;font-weight:800;letter-spacing:2px;line-height:1.1}
+.ttl span{color:var(--acc)}
+.hdr-right{display:flex;align-items:center;gap:8px;min-width:0}
+#hdrUpdated{font-size:11px;color:var(--muted);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kunci{flex:none;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:3px;font-size:12px;font-weight:700;padding:7px 12px;min-height:32px;cursor:pointer}
+.kunci:active{border-color:var(--acc);color:var(--acc)}
+.tabs{display:flex;gap:4px;padding:0 0 8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabbtn{flex:1 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:3px;font-size:12px;font-weight:800;letter-spacing:.06em;padding:8px 10px;min-height:36px;cursor:pointer;white-space:nowrap}
+.tabbtn.on{color:var(--acc);border-color:var(--acc);background:var(--panel2)}
+/* ===== panel & kartu statistik ===== */
+main{padding:14px 0 44px}
+.tabpanel{display:none}
+.tabpanel.on{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:8px;margin-bottom:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:9px 10px}
+.card .lb{font-size:9.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.card .vl{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:17px;font-weight:700;line-height:1.15}
+.card .vl.pos{color:var(--up)} .card .vl.neg{color:var(--down)}
+/* ===== tabel ===== */
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:12px}
+table.jurnal{min-width:900px}
+table.ringkas{min-width:620px}
+th{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--panel2)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.cat{color:var(--muted);min-width:130px}
+.empty{padding:18px 10px;text-align:center;color:var(--muted);font-size:12.5px}
+/* ===== badge ===== */
+.bd{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10.5px;font-weight:700;letter-spacing:.03em;white-space:nowrap;border:1px solid transparent}
+.bd-buy,.bd-tp{background:rgba(0,201,130,.14);color:var(--up);border-color:rgba(0,201,130,.45)}
+.bd-sell,.bd-sl{background:rgba(240,68,82,.12);color:var(--down);border-color:rgba(240,68,82,.45)}
+.bd-open{background:rgba(240,200,75,.12);color:var(--gold);border-color:rgba(240,200,75,.45)}
+.bd-none{background:rgba(135,147,162,.12);color:var(--muted);border-color:rgba(135,147,162,.4)}
+.livenote{font-size:10px;color:var(--acc);font-weight:700;letter-spacing:.04em}
+/* ===== catatan ===== */
+.note{margin-top:10px;font-size:11.5px;color:var(--muted);line-height:1.6}
+#liveNote{margin-top:6px;font-size:11.5px;color:var(--acc);line-height:1.6}
+#liveNote.fail{color:var(--gold)}
+/* ===== gerbang kode akses ===== */
+body.gate-locked{overflow:hidden}
+body.gate-locked .wrap,body.gate-locked .topbar,body.gate-locked main{visibility:hidden;pointer-events:none}
+#gateOverlay{display:none}
+body.gate-locked #gateOverlay{display:flex}
+#gateOverlay{position:fixed;inset:0;z-index:1000;background:var(--bg);align-items:center;justify-content:center;padding:20px 16px;overflow-y:auto}
+.gate-card{width:100%;max-width:360px;margin:auto;border:1px solid var(--line);border-radius:4px;background:var(--panel);padding:26px 22px 20px}
+.gate-title{text-align:center;font-size:19px;font-weight:800;letter-spacing:2.2px;color:var(--text);line-height:1.25}
+.gate-title span{color:var(--acc)}
+.gate-sub{margin:8px 0 0;text-align:center;font-size:12px;color:var(--muted);line-height:1.55}
+.gate-field{margin-top:16px}
+.gate-field label{display:block;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.gate-field input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:3px;color:var(--text);font-size:16px;padding:11px 12px;min-height:44px;font-family:inherit}
+.gate-field input:focus{outline:none;border-color:var(--acc)}
+.gate-field input[disabled]{opacity:.55}
+.gate-err{display:none;margin-top:12px;border:1px solid rgba(240,68,82,.5);border-radius:3px;color:var(--down);background:rgba(240,68,82,.1);padding:8px 11px;font-size:12.5px;font-weight:600;line-height:1.5}
+.gate-err.on{display:block}
+.gate-lockout{min-height:18px;margin-top:8px;text-align:center;font-size:12px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
+.gate-btn{width:100%;margin-top:10px;border:0;border-radius:3px;background:var(--acc);color:#06222E;font-weight:800;font-size:13.5px;padding:0 18px;min-height:44px;cursor:pointer;letter-spacing:.03em}
+.gate-btn:active{filter:brightness(1.12)}
+.gate-btn[disabled]{opacity:.55;cursor:wait}
+.gate-note{margin:14px 0 0;font-size:11px;color:var(--muted);line-height:1.6;text-align:center}
+</style>
+</head>
+<body class="gate-locked">
+
+<div id="gateOverlay" role="dialog" aria-modal="true" aria-labelledby="gateHeading">
+  <div class="gate-card">
+    <div class="gate-title" id="gateHeading">JURNAL ANALISA<br><span>JAMET</span></div>
+    <p class="gate-sub">Kaca iki dikunci. Mlebu nganggo kode akses sing padha karo Terminal JAMET.</p>
+    <form id="gateForm" autocomplete="off" hidden>
+      <div class="gate-field">
+        <label for="gatePw1" id="gatePw1Label">KODE AKSES</label>
+        <input id="gatePw1" type="password" autocomplete="current-password" placeholder="Ketik kode akses" />
+      </div>
+      <div class="gate-err" id="gateError" role="alert"></div>
+      <div class="gate-lockout" id="gateLockout" aria-live="polite"></div>
+      <button class="gate-btn" id="gateSubmit" type="submit">BUKA</button>
+    </form>
+    <p class="gate-note">Kode akses diatur dening PAKPOH — sesi kelingan 30 dina ndek piranti iki.</p>
+  </div>
+</div>
+
+<div class="topbar">
+  <div class="wrap">
+    <div class="hdr">
+      <div class="ttl">JURNAL <span>ANALISA</span></div>
+      <div class="hdr-right">
+        <span id="hdrUpdated"></span>
+        <button class="kunci" id="btnGateLock" type="button">Kunci</button>
+      </div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tabbtn on" type="button" data-tab="ringkasan">RINGKASAN</button>
+      <button class="tabbtn" type="button" data-tab="lama">LAMA</button>
+      <button class="tabbtn" type="button" data-tab="jsnr">JSNR</button>
+      <button class="tabbtn" type="button" data-tab="svz">SVZ</button>
+      <button class="tabbtn" type="button" data-tab="gabungan">GABUNGAN</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div class="wrap">
+    <section class="tabpanel on" id="panel-ringkasan">
+      <div class="tblwrap">
+        <table class="ringkas">
+          <thead><tr>
+            <th>Metode</th><th class="num">Setup</th><th class="num">Terpicu</th>
+            <th class="num">TP</th><th class="num">SL</th><th class="num">Winrate %</th>
+            <th class="num">Profit Factor</th><th class="num">Total R</th><th class="num">Rata-rata R</th>
+          </tr></thead>
+          <tbody id="ringkasBody"></tbody>
+        </table>
+      </div>
+      <p class="note">Data riwayat diperbarui saben laporan sesi terbit. Setup sing isih <b>TERBUKA</b> dievaluasi live saka candle PAXG Binance (M15) saben 60 detik — sing wis tuntas ndek dalan live ditandhani badge <b>TERBUKA&rarr;TP/SL (LIVE)</b> lan melu dietung ndek statistik. Statistik dietung saka kabeh baris jurnal: winrate = TP &divide; (TP+SL), profit factor = total R positif &divide; |total R negatif| trade tertutup.</p>
+      <div id="liveNote" aria-live="polite"></div>
+    </section>
+    <section class="tabpanel" id="panel-lama"></section>
+    <section class="tabpanel" id="panel-jsnr"></section>
+    <section class="tabpanel" id="panel-svz"></section>
+    <section class="tabpanel" id="panel-gabungan"></section>
+  </div>
+</main>
+
+<script>
+/* ============ TERMINAL JURNAL ANALISA ============
+   Data saka data.js (window.JOURNAL + window.JOURNAL_UPDATED).
+   Statistik dietung ndek kene saka baris jurnal (ora hardcode).
+   Baris TERBUKA sing wis terpicu dievaluasi live marang candle
+   PAXGUSDT M15 (Binance Vision): jalan candle demi candle wiwit
+   waktu_terpicu; SL dicek dhisik saben candle (konservatif nek
+   SL & TP1 kena ndek candle sing padha). Refresh saben 60 detik.
+   Init ditunda nganti gerbang kode akses kebukak: gerbang nyeluk
+   window.__jurnalMain sepisan. */
+(function(){
+"use strict";
+var METHODS=[
+  {key:"lama",label:"LAMA"},
+  {key:"jsnr",label:"JSNR"},
+  {key:"svz",label:"SVZ"},
+  {key:"gabungan",label:"GABUNGAN"}
+];
+var state={rows:{lama:[],jsnr:[],svz:[],gabungan:[]},liveFailed:false,liveBusy:false,started:false,activeTab:"ringkasan"};
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+/* ---- format angka id-ID (koma desimal, titik pemisah ribuan) ---- */
+function fmtPrice(v){
+  if(v==null||v===""||!isFinite(Number(v))) return "—";
+  return Number(v).toLocaleString("id-ID",{minimumFractionDigits:0,maximumFractionDigits:2});
+}
+function fmtR(v){
+  if(v==null||!isFinite(Number(v))) return "—";
+  var n=Number(v);
+  return (n>0?"+":"")+n.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtPF(v){
+  if(v==null) return "—";
+  if(!isFinite(v)) return "∞";
+  return Number(v).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtPct(v){
+  if(v==null||!isFinite(Number(v))) return "—";
+  return Number(v).toLocaleString("id-ID",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
+}
+function fmtDT(iso){
+  if(!iso) return "—";
+  var d=(iso instanceof Date)?iso:new Date(iso);
+  if(isNaN(d.getTime())) return "—";
+  var tgl=d.toLocaleDateString("id-ID",{timeZone:"Asia/Tokyo",day:"numeric",month:"short",year:"numeric"});
+  var jam=d.toLocaleTimeString("id-ID",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\./g,":");
+  return tgl+" · "+jam;
+}
+/* ---- statistik: dietung saka baris (asil live melu dietung) ---- */
+function effHasil(r){ return r._liveHasil||r.hasil; }
+function effR(r){
+  if(r._liveHasil) return r._liveR;
+  return (r.r_hasil==null?null:Number(r.r_hasil));
+}
+function computeStats(rows){
+  var s={setup:rows.length,terpicu:0,tp:0,sl:0,terbuka:0,tidak:0,closed:0,winrate:null,pf:null,totalR:0,avgR:null};
+  var pos=0,neg=0;
+  rows.forEach(function(r){
+    var h=effHasil(r);
+    if(h==="TIDAK TERPICU"){ s.tidak++; return; }
+    s.terpicu++;
+    if(h==="TERBUKA"){ s.terbuka++; return; }
+    if(h==="TP"||h==="SL"){
+      s.closed++;
+      if(h==="TP") s.tp++; else s.sl++;
+      var rv=effR(r);
+      if(rv!=null&&isFinite(rv)){
+        s.totalR+=rv;
+        if(rv>0) pos+=rv; else if(rv<0) neg+=rv;
+      }
+    }
+  });
+  if(s.closed>0){ s.winrate=s.tp/s.closed*100; s.avgR=s.totalR/s.closed; }
+  if(neg<0) s.pf=pos/Math.abs(neg);
+  else if(pos>0) s.pf=Infinity;
+  return s;
+}
+/* ---- evaluasi live: jalan candle M15 wiwit terpicu ----
+   BUY: low<=sl -> SL, high>=tp1 -> TP. SELL walikane.
+   SL dicek dhisik: nek sak candle kena loro-lorone, asile SL. */
+function evalCandles(side,entry,sl,tp1,candles){
+  var risk=Math.abs(entry-sl);
+  if(!(risk>0)) return {status:"OPEN",floatingR:null,lastPrice:null,hitTime:null};
+  var rr=Math.abs(tp1-entry)/risk;
+  for(var i=0;i<candles.length;i++){
+    var c=candles[i],hitSL,hitTP;
+    if(side==="BUY"){ hitSL=c.l<=sl; hitTP=c.h>=tp1; }
+    else{ hitSL=c.h>=sl; hitTP=c.l<=tp1; }
+    if(hitSL) return {status:"SL",r:-1,hitTime:c.t,lastPrice:c.c};
+    if(hitTP) return {status:"TP",r:rr,hitTime:c.t,lastPrice:c.c};
+  }
+  var last=candles.length?candles[candles.length-1].c:entry;
+  var fr=(side==="BUY")?(last-entry)/risk:(entry-last)/risk;
+  return {status:"OPEN",floatingR:fr,lastPrice:last,hitTime:null};
+}
+var KLINE_URL="https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=15m&limit=1000&startTime=";
+function fetchKlinesSince(startMs){
+  var all=[];
+  function page(start,pagesLeft){
+    return fetch(KLINE_URL+start).then(function(res){
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      return res.json();
+    }).then(function(arr){
+      if(!Array.isArray(arr)) throw new Error("format klines ora dikenal");
+      for(var i=0;i<arr.length;i++){
+        var k=arr[i];
+        all.push({t:Number(k[0]),o:parseFloat(k[1]),h:parseFloat(k[2]),l:parseFloat(k[3]),c:parseFloat(k[4])});
+      }
+      if(arr.length===1000&&pagesLeft>1){
+        return page(Number(arr[arr.length-1][0])+900000,pagesLeft-1);
+      }
+      return all;
+    });
+  }
+  return page(startMs,20);
+}
+function eligibleLive(r){
+  return r.hasil==="TERBUKA"&&!!r.waktu_terpicu&&r.harga_entry!=null&&r.sl!=null&&r.tp1!=null;
+}
+function evaluateLive(){
+  if(state.liveBusy) return Promise.resolve();
+  var jobs=[];
+  METHODS.forEach(function(m){
+    state.rows[m.key].forEach(function(r){ if(eligibleLive(r)) jobs.push(r); });
+  });
+  if(!jobs.length) return Promise.resolve();
+  state.liveBusy=true;
+  var anyFail=false;
+  var chain=Promise.resolve();
+  jobs.forEach(function(r){
+    chain=chain.then(function(){
+      var start=Date.parse(r.waktu_terpicu);
+      if(isNaN(start)) return undefined;
+      return fetchKlinesSince(start).then(function(candles){
+        if(!candles.length) return;
+        var ev=evalCandles(r.sisi,Number(r.harga_entry),Number(r.sl),Number(r.tp1),candles);
+        if(ev.status==="OPEN"){
+          r._liveHasil=null; r._floatR=ev.floatingR; r._livePrice=ev.lastPrice; r._liveHitTime=null;
+        }else{
+          r._liveHasil=ev.status; r._liveR=ev.r; r._liveHitTime=ev.hitTime; r._floatR=null;
+        }
+      }).catch(function(){ anyFail=true; });
+    });
+  });
+  return chain.then(function(){
+    state.liveBusy=false;
+    state.liveFailed=anyFail;
+    render();
+  });
+}
+/* ---- rendering ---- */
+function badgeSisi(r){
+  return r.sisi==="BUY"
+    ? '<span class="bd bd-buy">BUY</span>'
+    : '<span class="bd bd-sell">SELL</span>';
+}
+function badgeHasil(r){
+  if(r._liveHasil==="TP") return '<span class="bd bd-tp">TERBUKA&rarr;TP (LIVE)</span>';
+  if(r._liveHasil==="SL") return '<span class="bd bd-sl">TERBUKA&rarr;SL (LIVE)</span>';
+  if(r.hasil==="TP") return '<span class="bd bd-tp">TP</span>';
+  if(r.hasil==="SL") return '<span class="bd bd-sl">SL</span>';
+  if(r.hasil==="TERBUKA") return '<span class="bd bd-open">TERBUKA</span>';
+  return '<span class="bd bd-none">TIDAK TERPICU</span>';
+}
+function rCell(r){
+  if(r._liveHasil) return fmtR(r._liveR)+' <span class="livenote">live</span>';
+  if(r.hasil==="TERBUKA"&&r._floatR!=null) return fmtR(r._floatR)+' <span class="livenote">live</span>';
+  return fmtR(r.r_hasil);
+}
+function waktuHasilCell(r){
+  if(r._liveHasil&&r._liveHitTime) return fmtDT(new Date(r._liveHitTime));
+  return fmtDT(r.waktu_hasil);
+}
+function statCards(s,labels){
+  var cards=[
+    ["Setup",String(s.setup),""],
+    ["Terpicu",String(s.terpicu),""],
+    ["TP",String(s.tp),"pos"],
+    ["SL",String(s.sl),"neg"],
+    ["Terbuka",String(s.terbuka),""],
+    ["Winrate",fmtPct(s.winrate),""],
+    ["Profit Factor",fmtPF(s.pf),""],
+    ["Total R",fmtR(s.closed?s.totalR:null),(s.totalR>0?"pos":(s.totalR<0?"neg":""))]
+  ];
+  if(labels) cards=cards.filter(function(c){ return labels.indexOf(c[0])>=0; });
+  return '<div class="cards">'+cards.map(function(c){
+    return '<div class="card"><div class="lb">'+c[0]+'</div><div class="vl '+c[2]+'">'+c[1]+'</div></div>';
+  }).join("")+'</div>';
+}
+function renderMethod(m){
+  var el=$("panel-"+m.key); if(!el) return;
+  var rows=state.rows[m.key].slice().sort(function(a,b){
+    return String(b.tanggal_publikasi||"").localeCompare(String(a.tanggal_publikasi||""));
+  });
+  var s=computeStats(rows);
+  var html=statCards(s,null);
+  html+='<div class="tblwrap"><table class="jurnal"><thead><tr>'
+    +'<th>Tanggal</th><th>Laporan</th><th>Sisi</th><th>Zona/Entry</th>'
+    +'<th class="num">SL</th><th class="num">TP1</th><th class="num">TP2</th>'
+    +'<th>Hasil</th><th class="num">R</th><th>Waktu Hasil</th><th>Catatan</th>'
+    +'</tr></thead><tbody>';
+  if(!rows.length){
+    html+='<tr><td colspan="11"><div class="empty">Durung ana data jurnal metode '+esc(m.label)+'.</div></td></tr>';
+  }else{
+    rows.forEach(function(r){
+      html+='<tr>'
+        +'<td class="mono">'+esc(fmtDT(r.tanggal_publikasi))+'</td>'
+        +'<td>'+esc(r.laporan_sumber)+'</td>'
+        +'<td>'+badgeSisi(r)+'</td>'
+        +'<td class="mono">'+esc(r.zona_atau_entry)+'</td>'
+        +'<td class="num">'+fmtPrice(r.sl)+'</td>'
+        +'<td class="num">'+fmtPrice(r.tp1)+'</td>'
+        +'<td class="num">'+fmtPrice(r.tp2)+'</td>'
+        +'<td>'+badgeHasil(r)+'</td>'
+        +'<td class="num">'+rCell(r)+'</td>'
+        +'<td class="mono">'+esc(waktuHasilCell(r))+'</td>'
+        +'<td class="cat">'+esc(r.catatan)+'</td>'
+        +'</tr>';
+    });
+  }
+  html+='</tbody></table></div>';
+  el.innerHTML=html;
+}
+function renderRingkasan(){
+  var body=$("ringkasBody"); if(!body) return;
+  var html="";
+  METHODS.forEach(function(m){
+    var s=computeStats(state.rows[m.key]);
+    html+='<tr><td><b>'+esc(m.label)+'</b></td>'
+      +'<td class="num">'+s.setup+'</td>'
+      +'<td class="num">'+s.terpicu+'</td>'
+      +'<td class="num">'+s.tp+'</td>'
+      +'<td class="num">'+s.sl+'</td>'
+      +'<td class="num">'+fmtPct(s.winrate)+'</td>'
+      +'<td class="num">'+fmtPF(s.pf)+'</td>'
+      +'<td class="num">'+fmtR(s.closed?s.totalR:null)+'</td>'
+      +'<td class="num">'+fmtR(s.avgR)+'</td></tr>';
+  });
+  body.innerHTML=html;
+  var note=$("liveNote");
+  if(note){
+    if(state.liveFailed){
+      note.textContent="Evaluasi live gagal, nampilake data pungkasan sing kesimpen.";
+      note.classList.add("fail");
+    }else{
+      note.textContent="";
+      note.classList.remove("fail");
+    }
+  }
+}
+function render(){
+  renderRingkasan();
+  METHODS.forEach(renderMethod);
+}
+/* ---- tab ---- */
+function bindTabs(){
+  var btns=document.querySelectorAll(".tabbtn");
+  Array.prototype.forEach.call(btns,function(b){
+    b.addEventListener("click",function(){
+      state.activeTab=b.getAttribute("data-tab");
+      Array.prototype.forEach.call(btns,function(x){ x.classList.toggle("on",x===b); });
+      var panels=document.querySelectorAll(".tabpanel");
+      Array.prototype.forEach.call(panels,function(p){
+        p.classList.toggle("on",p.id==="panel-"+state.activeTab);
+      });
+    });
+  });
+}
+/* ---- init (diceluk gerbang sakwise kebukak) ---- */
+function startApp(){
+  if(state.started) return;
+  state.started=true;
+  var J=window.JOURNAL||{};
+  METHODS.forEach(function(m){
+    var arr=Array.isArray(J[m.key])?J[m.key]:[];
+    state.rows[m.key]=arr.map(function(r){ return Object.assign({},r); });
+  });
+  var upd=$("hdrUpdated");
+  if(upd) upd.textContent=window.JOURNAL_UPDATED?("Data: "+window.JOURNAL_UPDATED):"";
+  bindTabs();
+  render();
+  evaluateLive();
+  setInterval(function(){ evaluateLive(); },60000);
+}
+window.__jurnalMain=startApp;
+/* kait uji (fungsi murni, isa dites ndek Node) */
+window.jurnalComputeStats=computeStats;
+window.jurnalEvalCandles=evalCandles;
+window.jurnalEvaluateLive=evaluateLive;
+window.jurnalState=state;
+})();
+</script>
+
+<script>
+/* ============ GERBANG KODE AKSES ============
+   Replikasi persis gerbang aplikasi utama (Terminal JAMET):
+   SAIJI kode akses bareng sing diatur dening sing duwe (PAKPOH).
+   Kode polos ora tau ditulis utawa disimpen ndek kaca, mung hash-e
+   (konstanta GATE_HASH). Skema hash: kode dinormalake dhisik
+   (trim + huruf gedhe), banjur SHA-256 diambali 10.000 puteran
+   marang byte UTF-8 saka "JAMETGATEv2|" + kode sing wes
+   dinormalake; asile hex huruf cilik dibandingne karo GATE_HASH.
+   Sesi eling: token sing diturunne saka GATE_HASH + expiry 30 dina
+   disimpen ndek localStorage lan dicek maneh saben kaca dimuat —
+   nek GATE_HASH ganti utawa expiry liwat, sesi lawas otomatis
+   batal. Tombol "Kunci" ndek header mbusak sesi lan langsung
+   ngunci maneh. Kode salah: jeda progresif 1 / 3 / 5 detik,
+   tanpa lockout permanen. Init aplikasi ditunda:
+   window.__jurnalMain mung diceluk sepisan, sakwise gerbang
+   kebukak. */
+(function(){
+"use strict";
+var GATE_HASH="b66e7aca3586dbf0dc04723640919f71053dc8e2fc670c44d48bf727869f3c1b";
+var SESS_KEY="obhp_gate2_session_v1";
+var OLD_GATE_KEY="obhp_gate_v1", OLD_SESS_KEY="obhp_gate_session_v1";
+var ITER=10000, REMEMBER_MS=30*24*60*60*1000;
+var mainStarted=false, fails=0, lockUntil=0, lockTimer=null;
+function $(id){ return document.getElementById(id); }
+function hexOf(buf){
+  var b=new Uint8Array(buf), s="";
+  for(var i=0;i<b.length;i++) s+=("0"+b[i].toString(16)).slice(-2);
+  return s;
+}
+function enc(s){ return new TextEncoder().encode(s); }
+function shaHex(data){
+  return crypto.subtle.digest("SHA-256", data).then(function(buf){ return hexOf(buf); });
+}
+/* normalake kode akses: trim spasi pinggir + dadekne huruf gedhe */
+function gateNormalize(code){
+  return String(code==null?"":code).trim().toUpperCase();
+}
+/* hash kode akses: SHA-256 10.000 puteran marang "JAMETGATEv2|" + kode normal */
+function gateHash(code){
+  var p=Promise.resolve(enc("JAMETGATEv2|"+gateNormalize(code)));
+  for(var i=0;i<ITER;i++){
+    p=p.then(function(d){ return crypto.subtle.digest("SHA-256", d); });
+  }
+  return p.then(function(buf){ return hexOf(buf); });
+}
+function gateVerify(code){
+  return gateHash(code).then(function(h){ return h===GATE_HASH; });
+}
+window.jametGateHash=gateHash;
+window.jametGateVerify=gateVerify;
+window.jametGateNormalize=gateNormalize;
+/* ---- sesi eling 30 dina: token diturunne saka GATE_HASH + expiry ---- */
+function loadSess(){
+  try{
+    var r=localStorage.getItem(SESS_KEY); if(!r) return null;
+    var o=JSON.parse(r);
+    if(!o||typeof o.token!=="string"||typeof o.expiry!=="number") return null;
+    return o;
+  }catch(e){ return null; }
+}
+function clearSess(){ try{ localStorage.removeItem(SESS_KEY); }catch(e){} }
+function sessionToken(expiry){
+  return shaHex(enc(GATE_HASH+"|"+expiry));
+}
+function makeSession(){
+  var expiry=Date.now()+REMEMBER_MS;
+  return sessionToken(expiry).then(function(tok){
+    try{ localStorage.setItem(SESS_KEY, JSON.stringify({token:tok, expiry:expiry})); }catch(e){}
+  });
+}
+function validSession(){
+  var s=loadSess();
+  if(!s||s.expiry<=Date.now()) return Promise.resolve(false);
+  return sessionToken(s.expiry).then(function(tok){ return tok===s.token; });
+}
+/* ---- UI layar kunci (saiji kolom: KODE AKSES) ---- */
+var form=$("gateForm"), pw1=$("gatePw1"),
+    errEl=$("gateError"), lockEl=$("gateLockout"), submitBtn=$("gateSubmit");
+function showError(msg){ if(errEl){ errEl.textContent=msg; errEl.classList.add("on"); } }
+function clearError(){ if(errEl){ errEl.textContent=""; errEl.classList.remove("on"); } }
+function showForm(){
+  if(!form) return;
+  form.hidden=false;
+  clearError();
+  if(lockEl) lockEl.textContent="";
+  setTimeout(function(){ try{ pw1.focus(); }catch(e){} },60);
+}
+function unlock(){
+  document.body.classList.remove("gate-locked");
+  clearError();
+  if(!mainStarted){
+    mainStarted=true;
+    if(typeof window.__jurnalMain==="function") window.__jurnalMain();
+  }
+}
+function lockNow(){
+  clearSess();
+  fails=0; lockUntil=0;
+  if(lockTimer){ clearTimeout(lockTimer); lockTimer=null; }
+  if(pw1) pw1.value="";
+  if(submitBtn) submitBtn.disabled=false;
+  if(pw1) pw1.disabled=false;
+  showForm();
+  document.body.classList.add("gate-locked");
+}
+/* jeda progresif sakwise gagal: 1 dtk, banjur 3 dtk, banjur 5 dtk (maks) */
+function startLockout(){
+  var delays=[1000,3000,5000];
+  var ms=delays[Math.min(Math.max(fails-1,0),2)];
+  lockUntil=Date.now()+ms;
+  submitBtn.disabled=true; pw1.disabled=true;
+  function tick(){
+    var left=Math.ceil((lockUntil-Date.now())/1000);
+    if(left<=0){
+      lockEl.textContent="";
+      submitBtn.disabled=false; pw1.disabled=false;
+      lockTimer=null;
+      try{ pw1.focus(); }catch(e){}
+      return;
+    }
+    lockEl.textContent="Coba lagi dalam "+left+" detik";
+    lockTimer=setTimeout(tick,250);
+  }
+  tick();
+}
+if(form) form.addEventListener("submit",function(ev){
+  ev.preventDefault();
+  if(Date.now()<lockUntil) return;
+  if(!window.crypto||!crypto.subtle){ showError("Browser butuh koneksi aman (HTTPS) untuk memeriksa kode akses."); return; }
+  clearError();
+  if(!pw1.value){ showError("Ketik kode akses dhisik."); return; }
+  submitBtn.disabled=true; submitBtn.textContent="MEMERIKSA…";
+  gateVerify(pw1.value).then(function(ok){
+    if(ok){
+      fails=0;
+      if(lockEl) lockEl.textContent="";
+      submitBtn.disabled=false; submitBtn.textContent="BUKA";
+      pw1.value="";
+      makeSession().then(function(){ unlock(); });
+    }else{
+      fails++;
+      pw1.value="";
+      submitBtn.disabled=false; submitBtn.textContent="BUKA";
+      showError("Kode salah");
+      startLockout();
+    }
+  }).catch(function(){
+    submitBtn.disabled=false; submitBtn.textContent="BUKA";
+    showError("Gagal memeriksa kode akses — coba lagi.");
+  });
+});
+/* tombol "Kunci" ndek header: mbusak sesi eling + langsung ngunci */
+var lockBtn=$("btnGateLock");
+if(lockBtn) lockBtn.addEventListener("click",function(){ lockNow(); });
+/* ---- boot gerbang: busak rekaman lawas, sesi eling valid langsung mbukak ---- */
+try{ localStorage.removeItem(OLD_GATE_KEY); localStorage.removeItem(OLD_SESS_KEY); }catch(e){}
+if(!window.crypto||!crypto.subtle){
+  showForm();
+}else{
+  validSession().then(function(ok){
+    if(ok){ unlock(); }
+    else{ clearSess(); showForm(); }
+  }).catch(function(){ showForm(); });
+}
+})();
+</script>
+</body>
+</html>
