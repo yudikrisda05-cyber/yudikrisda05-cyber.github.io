@@ -123,6 +123,7 @@ body.gate-locked #gateOverlay{display:flex}
       <button class="tabbtn" type="button" data-tab="jsnr">JSNR</button>
       <button class="tabbtn" type="button" data-tab="svz">SVZ</button>
       <button class="tabbtn" type="button" data-tab="gabungan">GABUNGAN</button>
+      <button class="tabbtn" type="button" data-tab="nosltp">UJI TANPA SL/TP</button>
       <button class="tabbtn" type="button" data-tab="btc">BTC</button>
     </div>
   </div>
@@ -148,6 +149,7 @@ body.gate-locked #gateOverlay{display:flex}
     <section class="tabpanel" id="panel-jsnr"></section>
     <section class="tabpanel" id="panel-svz"></section>
     <section class="tabpanel" id="panel-gabungan"></section>
+    <section class="tabpanel" id="panel-nosltp"></section>
     <section class="tabpanel" id="panel-btc"></section>
   </div>
 </main>
@@ -478,6 +480,69 @@ function evalBTC(){
     el.textContent="Evaluasi live BTC gagal — nampilake data pungkasan sing kesimpen.";
   });
 }
+/* ---- UJI TANPA SL/TP: uji tandingan statis saka data.js (JOURNAL_NOSLTP) ----
+   Saben episode terpicu dietung maneh tanpa SL/TP: ditahan saka entry
+   jurnal nganti akhir jendela 5 dina, 1R = jarak risiko jurnal. */
+function renderNoSlTp(){
+  var el=$("panel-nosltp"); if(!el) return;
+  var N=window.JOURNAL_NOSLTP||null;
+  if(!N||!N.ringkasan){
+    el.innerHTML='<div class="empty">Durung ana data uji tanpa SL/TP.</div>';
+    return;
+  }
+  var labels={lama:"LAMA",jsnr:"JSNR",svz:"SVZ",gabungan:"GABUNGAN",total:"TOTAL"};
+  var order=["lama","jsnr","svz","gabungan","total"];
+  var html='<div class="tblwrap"><table class="ringkas"><thead><tr>'
+    +'<th>Metode</th><th class="num">Terpicu</th><th class="num">R Jurnal</th>'
+    +'<th class="num">R Hold (tanpa SL/TP)</th><th class="num">WR Hold</th>'
+    +'<th class="num">Rata MFE</th><th class="num">Rata MAE</th>'
+    +'<th class="num">SL &rarr; TP</th></tr></thead><tbody>';
+  order.forEach(function(k){
+    var s=N.ringkasan[k]; if(!s) return;
+    html+='<tr><td><b>'+labels[k]+'</b></td>'
+      +'<td class="num">'+s.terpicu+'</td>'
+      +'<td class="num">'+fmtR(s.r_jurnal)+'</td>'
+      +'<td class="num">'+fmtR(s.r_hold)+'</td>'
+      +'<td class="num">'+fmtPct(s.wr_hold_persen)+'</td>'
+      +'<td class="num">'+fmtR(s.rata_mfe_r)+'</td>'
+      +'<td class="num">'+fmtR(-s.rata_mae_r)+'</td>'
+      +'<td class="num">'+(s.sl_lalu_tp_persen==null?"—":(s.sl_lalu_tp+" ("+fmtPct(s.sl_lalu_tp_persen)+")"))+'</td></tr>';
+  });
+  html+='</tbody></table></div>';
+  if(N.verdict) html+='<p class="note"><b>Verdict:</b> '+esc(N.verdict)+'</p>';
+  var eps=(N.episode||[]).slice().sort(function(a,b){
+    return String(b.publikasi||"").localeCompare(String(a.publikasi||""));
+  });
+  html+='<div class="tblwrap" style="margin-top:12px"><table class="jurnal"><thead><tr>'
+    +'<th>Metode</th><th>Laporan</th><th>Sisi</th><th class="num">Entry</th>'
+    +'<th>Hasil Jurnal</th><th class="num">R Jurnal</th><th class="num">R Hold</th>'
+    +'<th class="num">MFE</th><th class="num">MAE</th><th>TP1 Tercapai</th><th>Ket</th>'
+    +'</tr></thead><tbody>';
+  if(!eps.length){
+    html+='<tr><td colspan="11"><div class="empty">Durung ana episode.</div></td></tr>';
+  }else{
+    eps.forEach(function(e){
+      var tp=e.tp_tercapai===null?"—":(e.tp_tercapai?"YA":"Tidak");
+      var ket=[];
+      if(e.sl_lalu_tp) ket.push('<span class="bd bd-open">SL &rarr; TP</span>');
+      if(e.jendela_berjalan) ket.push('<span class="bd bd-none">jendela berjalan</span>');
+      html+='<tr><td>'+esc(labels[e.metode]||e.metode)+'</td>'
+        +'<td>'+esc(e.laporan)+'</td>'
+        +'<td>'+(e.sisi==="BUY"?'<span class="bd bd-buy">BUY</span>':'<span class="bd bd-sell">SELL</span>')+'</td>'
+        +'<td class="num">'+fmtPrice(e.entry)+'</td>'
+        +'<td>'+(e.hasil_jurnal==="TP"?'<span class="bd bd-tp">TP</span>':'<span class="bd bd-sl">SL</span>')+'</td>'
+        +'<td class="num">'+fmtR(e.r_jurnal)+'</td>'
+        +'<td class="num">'+fmtR(e.r_hold)+'</td>'
+        +'<td class="num">'+fmtR(e.mfe_r)+'</td>'
+        +'<td class="num">'+fmtR(-e.mae_r)+'</td>'
+        +'<td>'+tp+'</td>'
+        +'<td>'+ket.join(" ")+'</td></tr>';
+    });
+  }
+  html+='</tbody></table></div>';
+  html+='<p class="note">Uji tandingan 10 Des 2026: saben episode sing terpicu dietung maneh tanpa SL/TP — ditahan saka entry jurnal nganti akhir jendela 5 dina (1R = jarak risiko jurnal). MFE/MAE = ayunan paling adoh searah/mungsuh sajrone jendela. Badge SL &rarr; TP tegese TP1 jurnal kesampean sakwise metu SL — bukti whipsaw. Episode "jendela berjalan" asil hold-e isih sementara. Metodologi lengkap ana ndek berkas uji-tanpa-sltp-2026-12-10.md ndek arsip jurnal.</p>';
+  el.innerHTML=html;
+}
 /* ---- tab ---- */
 function bindTabs(){
   var btns=document.querySelectorAll(".tabbtn");
@@ -506,6 +571,7 @@ function startApp(){
   bindTabs();
   render();
   renderBTC();
+  renderNoSlTp();
   evaluateLive();
   evalBTC();
   setInterval(function(){ evaluateLive(); },60000);
