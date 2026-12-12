@@ -20,7 +20,7 @@ window.JOURNAL_BTC = {
       "peran_kini": "Support — harga di atas zona",
       "status": "AKTIF · FRESH",
       "terbit": "5 Des 2026",
-      "hasil": "Terbentuk dari low crash 4–5 Des (wick low 41.825, close H4 terendah 45.417); baru 1× tes, harga masuk zona. Invalidasi: close body H4 di bawah 41.800 — di bawahnya tidak ada zona MSNR valid (psikologis 40.000). Jebol ke atas 7 Des: tiga close H4 berturut-turut di atas 45.400 (21:00, 01:00, 05:00 JST; close terakhir ±46.173) → zona kini di bawah harga; target teknikal reclaim 50.000; resistance flip 54.300–57.800 masih jauh di atas. Bukan sinyal buy — re-marking zona menyusul di update akhir pekan 12 Des."
+      "hasil": "Terbentuk dari low crash 4–5 Des (wick low 41.825, close H4 terendah 45.417); baru 1× tes, harga masuk zona. Invalidasi: close body H4 di bawah 41.800 — di bawahnya tidak ada zona MSNR valid (psikologis 40.000). Jebol ke atas 7 Des: tiga close H4 berturut-turut di atas 45.400 (21:00, 01:00, 05:00 JST; close terakhir ±46.173) → zona kini di bawah harga; target teknikal reclaim 50.000; resistance flip 54.300–57.800 masih jauh di atas. Bukan sinyal buy — re-marking zona menyusul di update akhir pekan 12 Des. Sesudahnya BTC menembus 50.000 (9–10 Des, high 51.100) lalu jatuh kembali ke ±46.300–46.900 (11–12 Des); wick terendah 45.649 (11 Des malam) — belum menyentuh tepi atas zona 45.400 dan tidak ada close H4 di bawahnya, jadi zona tetap support di bawah harga, belum dites ulang. Resistance flip 54.300–57.800 tetap jauh di atas. Bukan sinyal buy."
     },
     {
       "rentang": "54.300–57.800",
@@ -143,6 +143,22 @@ window.JOURNAL_BTC = {
       "bias": "NETRAL",
       "keputusan": "NO TRADE",
       "catatan": "BTC menembus psikologis 50.000 — target teknikal reclaim dari update breakout 7 Des tercapai (laporan NY 23:35: 49.719, +4,97%/24 jam; print terakhir 50.610, +7,78%/24 jam). Zona 41.800–45.400 tetap di bawah harga; resistance flip 54.300–57.800 berikutnya di atas. Bukan sinyal buy."
+    },
+    {
+      "tgl": "2026-12-11T23:35:00+09:00",
+      "sumber": "Laporan NY 11 Des",
+      "harga": 46312,
+      "bias": "NETRAL",
+      "keputusan": "NO TRADE",
+      "catatan": "BTC jatuh kembali di bawah 50.000 pasca-FOMC/CPI (dari high 51.100 pada 10 Des ke 46.312, −3,76%/24 jam). Zona 41.800–45.400 tetap di bawah harga dan belum dites ulang; resistance flip 54.300–57.800 jauh di atas. Bukan sinyal buy."
+    },
+    {
+      "tgl": "2026-12-12T08:55:00+09:00",
+      "sumber": "Update jurnal 12 Des",
+      "harga": 46948,
+      "bias": "NETRAL",
+      "keputusan": "NO TRADE",
+      "catatan": "Sabtu pagi BTC ±46.948, masih di atas zona support 41.800–45.400 (wick terendah 45.649 pada 11 Des malam, belum menyentuh tepi 45.400; tidak ada close H4 di bawahnya). Tujuh publikasi zona BTC 15 Nov–5 Des semuanya NO TRADE. Update zona akhir pekan berikutnya Sabtu 12 Des 10:06."
     }
   ]
 };
