@@ -142,7 +142,7 @@ body.gate-locked #gateOverlay{display:flex}
           <tbody id="ringkasBody"></tbody>
         </table>
       </div>
-      <p class="note">Data riwayat diperbarui saben laporan sesi terbit. Setup sing isih <b>TERBUKA</b> dievaluasi live saka candle PAXG Binance (M15) saben 60 detik — sing wis tuntas ndek dalan live ditandhani badge <b>TERBUKA&rarr;TP/SL (LIVE)</b> lan melu dietung ndek statistik. Statistik dietung saka kabeh baris jurnal: winrate = TP &divide; (TP+SL), profit factor = total R positif &divide; |total R negatif| trade tertutup.</p>
+      <p class="note">Wiwit 13 Des 2026 jurnal iki basis <b>data MT5 broker PAKPOH</b>: kabeh episode lawas dievaluasi ulang nganggo candle MT5 (M15/H1), level zona/entry/SL/TP tetep kaya sing diterbitke (episode sadurunge 14 Des level-e basis lama OANDA/PAXG, dievaluasi ulang ndek rega MT5; episode wiwit 14 Des basis MT5 penuh). Evaluasi live PAXG dipateni. Statistik dietung saka kabeh baris jurnal: winrate = TP &divide; (TP+SL), profit factor = total R positif &divide; |total R negatif| trade tertutup.</p>
       <div id="liveNote" aria-live="polite"></div>
     </section>
     <section class="tabpanel" id="panel-lama"></section>
@@ -275,7 +275,7 @@ function fetchKlinesSince(startMs){
   return page(startMs,20);
 }
 function eligibleLive(r){
-  return r.hasil==="TERBUKA"&&!!r.waktu_terpicu&&r.harga_entry!=null&&r.sl!=null&&r.tp1!=null;
+  return false&&r.hasil==="TERBUKA"&&!!r.waktu_terpicu&&r.harga_entry!=null&&r.sl!=null&&r.tp1!=null;
 }
 function evaluateLive(){
   if(state.liveBusy) return Promise.resolve();
