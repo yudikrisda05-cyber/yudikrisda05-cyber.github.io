@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="../icon-180.png">
 <script src="data.js"></script>
 <script src="btc-data.js"></script>
+<script src="news-data.js"></script>
 <style>
 :root{
   --bg:#080B10; --panel:#10151D; --panel2:#151C26; --line:#26313D;
@@ -125,6 +126,7 @@ body.gate-locked #gateOverlay{display:flex}
       <button class="tabbtn" type="button" data-tab="gabungan">GABUNGAN</button>
       <button class="tabbtn" type="button" data-tab="nosltp">UJI TANPA SL/TP</button>
       <button class="tabbtn" type="button" data-tab="btc">BTC</button>
+      <button class="tabbtn" type="button" data-tab="newssnd">NEWS SND</button>
     </div>
   </div>
 </div>
@@ -151,6 +153,7 @@ body.gate-locked #gateOverlay{display:flex}
     <section class="tabpanel" id="panel-gabungan"></section>
     <section class="tabpanel" id="panel-nosltp"></section>
     <section class="tabpanel" id="panel-btc"></section>
+    <section class="tabpanel" id="panel-newssnd"></section>
   </div>
 </main>
 
@@ -543,6 +546,93 @@ function renderNoSlTp(){
   html+='<p class="note">Uji tandingan 10 Des 2026: saben episode sing terpicu dietung maneh tanpa SL/TP — ditahan saka entry jurnal nganti akhir jendela 5 dina (1R = jarak risiko jurnal). MFE/MAE = ayunan paling adoh searah/mungsuh sajrone jendela. Badge SL &rarr; TP tegese TP1 jurnal kesampean sakwise metu SL — bukti whipsaw. Episode "jendela berjalan" asil hold-e isih sementara. Metodologi lengkap ana ndek berkas uji-tanpa-sltp-2026-12-10.md ndek arsip jurnal.</p>';
   el.innerHTML=html;
 }
+
+/* ---- JURNAL NEWS SND: keputusan SND M1 sadurunge news high-impact ----
+   Data saka news-data.js (window.JOURNAL_NEWS_SND), digawe saka ledger
+   ~/workspace/jurnal-metode/jurnal-news-snd.json (DARA njaga, LARAS zona,
+   SEKAR audit). Statistik dietung ndek kene saka baris: WR mung saka
+   terpicu tertutup, R mung dibukukake nek entry terpicu — BERHASIL
+   arah/TP tanpa entry (kaya PPI 15 Des 2026) ora mlebu WR/total R. */
+function newsSndStats(rows){
+  var s={keputusan:rows.length,terpicu:0,berhasil:0,gagal:0,oraTerpicu:0,terbuka:0,terpicuTertutup:0,wr:null,totalR:0};
+  var winTrig=0;
+  rows.forEach(function(r){
+    if(r.asil==="BERHASIL") s.berhasil++;
+    if(r.asil==="GAGAL") s.gagal++;
+    if(r.asil==="TERBUKA") s.terbuka++;
+    if(r.terpicu){
+      s.terpicu++;
+      if(r.asil==="BERHASIL"||r.asil==="GAGAL"){
+        s.terpicuTertutup++;
+        if(r.asil==="BERHASIL") winTrig++;
+      }
+    }else if(r.asil!=="TERBUKA"){
+      s.oraTerpicu++;
+    }
+    if(r.r!=null&&isFinite(Number(r.r))) s.totalR+=Number(r.r);
+  });
+  if(s.terpicuTertutup>0) s.wr=winTrig/s.terpicuTertutup*100;
+  return s;
+}
+function badgeNewsAsil(a){
+  if(a==="BERHASIL") return '<span class="bd bd-tp">BERHASIL</span>';
+  if(a==="GAGAL") return '<span class="bd bd-sl">GAGAL</span>';
+  if(a==="TERBUKA") return '<span class="bd bd-open">TERBUKA</span>';
+  return '<span class="bd bd-none">ORA TERPICU</span>';
+}
+function renderNewsSnd(){
+  var el=$("panel-newssnd"); if(!el) return;
+  var N=window.JOURNAL_NEWS_SND||{entries:[]};
+  var rows=(N.entries||[]).slice().sort(function(a,b){
+    return String(b.tanggal_jam_event_jst||"").localeCompare(String(a.tanggal_jam_event_jst||""));
+  });
+  var s=newsSndStats(rows);
+  var cards=[
+    ["Keputusan",String(s.keputusan),""],
+    ["Terpicu",String(s.terpicu),""],
+    ["Berhasil",String(s.berhasil),"pos"],
+    ["Gagal",String(s.gagal),"neg"],
+    ["Ora Terpicu",String(s.oraTerpicu),""],
+    ["Winrate",fmtPct(s.wr),""],
+    ["Total R",fmtR(s.totalR),(s.totalR>0?"pos":(s.totalR<0?"neg":""))]
+  ];
+  var html='<div class="cards">'+cards.map(function(c){
+    return '<div class="card"><div class="lb">'+c[0]+'</div><div class="vl '+c[2]+'">'+c[1]+'</div></div>';
+  }).join("")+'</div>';
+  html+='<div class="tblwrap"><table class="jurnal" style="min-width:1180px"><thead><tr>'
+    +'<th>Tanggal/Jam Event (JST)</th><th>Event</th><th>Zona</th><th>Entry</th>'
+    +'<th class="num">SL</th><th class="num">TP1</th><th class="num">TP2</th>'
+    +'<th>Invalidasi</th><th>Terpicu</th><th>Asil</th><th class="num">R</th>'
+    +'<th>Cathetan</th><th>SEKAR Audit</th>'
+    +'</tr></thead><tbody>';
+  if(!rows.length){
+    html+='<tr><td colspan="13"><div class="empty">Durung ana data jurnal NEWS SND.</div></td></tr>';
+  }else{
+    rows.forEach(function(r){
+      var zona=r.zona?((r.zona.jenis||"")+" "+fmtPrice(r.zona.lo)+"–"+fmtPrice(r.zona.hi)):"—";
+      if(r.sisi) zona+=" ("+r.sisi+")";
+      var entry=(r.entry&&r.entry.teks)?r.entry.teks:"—";
+      html+='<tr>'
+        +'<td class="mono">'+esc(fmtDT(r.tanggal_jam_event_jst))+'</td>'
+        +'<td>'+esc(r.event)+'</td>'
+        +'<td class="mono">'+esc(zona)+'</td>'
+        +'<td class="mono">'+esc(entry)+'</td>'
+        +'<td class="num">'+fmtPrice(r.sl)+'</td>'
+        +'<td class="num">'+fmtPrice(r.tp1)+'</td>'
+        +'<td class="num">'+fmtPrice(r.tp2)+'</td>'
+        +'<td class="mono">'+esc(r.invalidasi)+'</td>'
+        +'<td>'+(r.terpicu?'<span class="bd bd-open">Iya</span>':'<span class="bd bd-none">Ora</span>')+'</td>'
+        +'<td>'+badgeNewsAsil(r.asil)+'</td>'
+        +'<td class="num">'+fmtR(r.r)+'</td>'
+        +'<td class="cat">'+esc(r.cathetan)+'</td>'
+        +'<td class="cat">'+esc(r.sekar_audit)+'</td>'
+        +'</tr>';
+    });
+  }
+  html+='</tbody></table></div>';
+  html+='<p class="note">Jurnal NEWS SND nyathet saben skenario SND M1 XAUUSD sing dikirim sadurunge rilis high-impact (persetujuan PAKPOH 15 Des 2026 22:42 JST), kapisah saka jurnal metode sesi. DARA njaga ledger, LARAS maca zona, SEKAR audit. Evaluasi sawise news nganggo candle M1 MT5. <b>R mung dibukukake nek entry terpicu</b> lan winrate mung saka terpicu tertutup — BERHASIL arah/TP tanpa entry kena (kaya PPI AS 15 Des 2026: TP1+TP2 kena, entry ora kena) ora mlebu WR/total R, lan cacah ora terpicu isa tumpang tindih karo berhasil. Analyst-only, dudu order tenanan; SND M1 durung kabukten edge-e.</p>';
+  el.innerHTML=html;
+}
 /* ---- tab ---- */
 function bindTabs(){
   var btns=document.querySelectorAll(".tabbtn");
@@ -572,6 +662,7 @@ function startApp(){
   render();
   renderBTC();
   renderNoSlTp();
+  renderNewsSnd();
   evaluateLive();
   evalBTC();
   setInterval(function(){ evaluateLive(); },60000);
@@ -583,6 +674,7 @@ window.jurnalComputeStats=computeStats;
 window.jurnalEvalCandles=evalCandles;
 window.jurnalEvaluateLive=evaluateLive;
 window.jurnalState=state;
+window.jurnalNewsSndStats=newsSndStats;
 })();
 </script>
 
